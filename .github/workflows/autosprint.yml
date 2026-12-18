@@ -1,0 +1,83 @@
+name: autosprint
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.5"
+      - name: Crear proyecto
+        run: |
+          mkdir -p src/main/java/autosprint src/main/resources
+          cat > settings.gradle <<'EOT'
+          pluginManagement {
+              repositories {
+                  maven { url = 'https://maven.fabricmc.net/' }
+                  gradlePluginPortal()
+              }
+          }
+          EOT
+          cat > build.gradle <<'EOT'
+          plugins { id 'fabric-loom' version '1.5-SNAPSHOT' }
+          version = '1.0.0'
+          base { archivesName = 'autosprint' }
+          dependencies {
+              minecraft 'com.mojang:minecraft:1.20.4'
+              mappings 'net.fabricmc:yarn:1.20.4+build.3:v2'
+              modImplementation 'net.fabricmc:fabric-loader:0.16.14'
+              modImplementation 'net.fabricmc.fabric-api:fabric-api:0.97.3+1.20.4'
+          }
+          tasks.withType(JavaCompile).configureEach { options.release = 17 }
+          EOT
+          cat > src/main/resources/fabric.mod.json <<'EOT'
+          {
+            "schemaVersion": 1,
+            "id": "autosprint",
+            "version": "1.0.0",
+            "name": "Auto Sprint",
+            "environment": "client",
+            "entrypoints": { "client": ["autosprint.AutoSprint"] },
+            "depends": {
+              "fabricloader": ">=0.15.0",
+              "minecraft": "~1.20.4",
+              "fabric-api": "*"
+            }
+          }
+          EOT
+          cat > src/main/java/autosprint/AutoSprint.java <<'EOT'
+          package autosprint;
+
+          import net.fabricmc.api.ClientModInitializer;
+          import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+
+          public class AutoSprint implements ClientModInitializer {
+              private static boolean forced = false;
+
+              @Override
+              public void onInitializeClient() {
+                  ClientTickEvents.END_CLIENT_TICK.register(client -> {
+                      if (client.player == null) return;
+                      boolean want = client.currentScreen == null
+                              && client.options.forwardKey.isPressed();
+                      if (want) {
+                          client.options.sprintKey.setPressed(true);
+                          forced = true;
+                      } else if (forced) {
+                          client.options.sprintKey.setPressed(false);
+                          forced = false;
+                      }
+                  });
+              }
+          }
+          EOT
+      - run: gradle build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: autosprint
+          path: build/libs/autosprint-1.0.0.jar
