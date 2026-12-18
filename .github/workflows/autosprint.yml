@@ -24,7 +24,7 @@ jobs:
           }
           EOT
           cat > build.gradle <<'EOT'
-          plugins { id 'fabric-loom' version '1.5-SNAPSHOT' }
+          plugins { id 'fabric-loom' version '1.6.5' }
           version = '1.0.0'
           base { archivesName = 'autosprint' }
           dependencies {
